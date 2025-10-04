@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conversational AI with Intent Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 1200px;
+            width: 100%;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .mode-toggle {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .mode-toggle label {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            color: #667eea;
+            cursor: pointer;
+        }
+
+        .mode-toggle input[type="checkbox"] {
+            width: 50px;
+            height: 25px;
+            appearance: none;
+            background: #ccc;
+            border-radius: 25px;
+            position: relative;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .mode-toggle input[type="checkbox"]:checked {
+            background: #10b981;
+        }
+
+        .mode-toggle input[type="checkbox"]::before {
+            content: '';
+            position: absolute;
+            width: 21px;
+            height: 21px;
+            border-radius: 50%;
+            background: white;
+            top: 2px;
+            left: 2px;
+            transition: 0.3s;
+        }
+
+        .mode-toggle input[type="checkbox"]:checked::before {
+            left: 27px;
+        }
+        
+        .video-section {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .video-wrapper {
+            flex: 1;
+            min-width: 280px;
+            position: relative;
+        }
+        
+        video {
+            width: 100%;
+            border-radius: 15px;
+            background: #000;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .video-label {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .avatar-status {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 0.85em;
+            display: none;
+        }
+
+        .avatar-status.speaking {
+            display: block;
+            background: rgba(16, 185, 129, 0.9);
+        }
+
+        .avatar-status.listening {
+            display: block;
+            background: rgba(59, 130, 246, 0.9);
+        }
+
+        .interim-text {
+            position: absolute;
+            bottom: 60px;
+            left: 10px;
+            right: 10px;
+            background: rgba(255, 255, 255, 0.95);
+            color: #333;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 0.85em;
+            display: none;
+            font-style: italic;
+        }
+
+        .interim-text.active {
+            display: block;
+        }
+        
+        .controls {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            margin: 0 10px 10px 10px;
+        }
+
+        button.manual-btn {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        button.manual-btn::before {
+            content: '✓';
+            position: absolute;
+            left: 15px;
+            font-size: 1.3em;
+        }
+
+        button.manual-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(16, 185, 129, 0.6);
+        }
+
+        button.manual-btn:active {
+            transform: scale(0.95);
+        }
+
+        button.manual-btn.processing {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            animation: processingPulse 1s infinite;
+        }
+
+        @keyframes processingPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(102, 126, 234, 0.6);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .status-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+        }
+        
+        .status-card h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .status-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .status-value.true {
+            color: #10b981;
+        }
+        
+        .status-value.false {
+            color: #ef4444;
+        }
+        
+        .detail {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 10px;
+        }
+        
+        .visualization {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .visualization h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        
+        canvas {
+            width: 100%;
+            height: 100px;
+            background: white;
+            border-radius: 10px;
+        }
+
+        .conversation-box {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .conversation-box h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            padding: 12px 15px;
+            border-radius: 15px;
+            max-width: 80%;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .message.avatar {
+            background: #e5e7eb;
+            color: #1f2937;
+        }
+
+        .message-label {
+            font-size: 0.75em;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+        
+        .logs {
+            background: #1e293b;
+            color: #10b981;
+            padding: 20px;
+            border-radius: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-left: 3px solid #10b981;
+            padding-left: 10px;
+        }
+        
+        .log-entry.warning {
+            border-left-color: #f59e0b;
+            color: #f59e0b;
+        }
+
+        .log-entry.avatar {
+            border-left-color: #3b82f6;
+            color: #3b82f6;
+        }
+
+        .log-entry.error {
+            border-left-color: #ef4444;
+            color: #ef4444;
+        }
+        
+        .indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        .indicator.active {
+            background: #10b981;
+        }
+        
+        .indicator.inactive {
+            background: #ef4444;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .metrics {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .metric-badge {
+            background: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .debug-info {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+
+        .debug-info strong {
+            color: #856404;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Conversational AI with Intent Detection</h1>
+        <p class="subtitle">Natural two-way conversation with smart interruption handling</p>
+
+        <div class="debug-info" id="debugInfo" style="display: none;">
+            <strong>🔍 Debug Info:</strong> <span id="debugText">Initializing...</span>
+            <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #ffc107;">
+                <strong>Microphone Test:</strong> Speak now and watch if "Speaking" shows "YES ✓" below
+            </div>
+        </div>
+
+        <div class="mode-toggle">
+            <label>
+                <span>Detection Only</span>
+                <input type="checkbox" id="conversationMode" checked>
+                <span>Full Conversation</span>
+            </label>
+        </div>
+        
+        <div class="video-section">
+            <div class="video-wrapper">
+                <video id="videoElement" autoplay playsinline></video>
+                <div class="video-label">📹 You</div>
+                <div class="interim-text" id="interimText">Listening...</div>
+                <div class="avatar-status" id="avatarStatus">🤖 Avatar is listening...</div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="startBtn">Start Conversation</button>
+            <button id="stopBtn" disabled>Stop</button>
+            <br>
+            <button id="manualDoneBtn" class="manual-btn" disabled>👆 I'm Done Speaking</button>
+        </div>
+
+        <div class="conversation-box" id="conversationBox" style="display: none;">
+            <h3>💬 Conversation History</h3>
+            <div id="messages"></div>
+        </div>
+        
+        <div class="status-grid">
+            <div class="status-card">
+                <h3>🎤 User Done Speaking</h3>
+                <div class="status-value false" id="userDone">FALSE</div>
+                <div class="detail">
+                    <span class="indicator inactive" id="doneIndicator"></span>
+                    <span id="doneReason">Waiting for input...</span>
+                </div>
+            </div>
+            
+            <div class="status-card">
+                <h3>💬 User About to Speak</h3>
+                <div class="status-value false" id="aboutToSpeak">FALSE</div>
+                <div class="detail">
+                    <span class="indicator inactive" id="speakIndicator"></span>
+                    <span id="speakReason">No activity detected</span>
+                </div>
+            </div>
+            
+            <div class="status-card">
+                <h3>📊 Speech Status</h3>
+                <div class="metrics">
+                    <div class="metric-badge">Speaking: <strong id="isSpeaking">No</strong></div>
+                    <div class="metric-badge">Pause: <strong id="pauseDuration">0s</strong></div>
+                    <div class="metric-badge">Audio: <strong id="audioLevel">-∞ dB</strong></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="visualization">
+            <h3>🔊 Audio Level Visualization</h3>
+            <canvas id="audioCanvas"></canvas>
+        </div>
+        
+        <div class="logs" id="logContainer">
+            <div class="log-entry">> System initialized. Ready to start conversation...</div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1620248357/camera_utils.js"></script>
+    
+    <script>
+        // Configuration - MUCH MORE SENSITIVE
+        const CONFIG = {
+            DONE_THRESHOLD: 1.2,
+            PAUSE_THRESHOLD: 1.0,
+            ABOUT_TO_SPEAK_THRESHOLD: 0.3,
+            AUDIO_THRESHOLD: -55,
+            LIP_MOVEMENT_THRESHOLD: 0.015
+        };
+
+        // Global state
+        let mediaStream = null;
+        let audioContext = null;
+        let analyser = null;
+        let faceMesh = null;
+        let camera = null;
+        let isDetecting = false;
+        let conversationMode = true;
+        
+        let isSpeaking = false;
+        let lastSpeechTime = 0;
+        let silenceStartTime = 0;
+        let previousLipDistance = 0;
+        let lipMovementDetected = false;
+        let avatarIsSpeaking = false;
+        let speechRecognition = null;
+
+        // Enhanced state
+        const conversationContext = [];
+        const MAX_CONTEXT = 10;
+        let interimTranscript = '';
+        let finalTranscript = '';
+        let lastProcessedText = '';
+        let currentUtterance = null;
+        let recognitionActive = false;
+
+        // Intent patterns
+        const intentPatterns = {
+            greeting: {
+                keywords: ['hello', 'hi', 'hey', 'good morning', 'good afternoon', 'good evening', 'howdy'],
+                responses: [
+                    "Hello! It's great to talk with you. What's on your mind?",
+                    "Hi there! How can I assist you today?",
+                    "Hey! I'm here to help. What would you like to discuss?"
+                ]
+            },
+            question: {
+                keywords: ['what', 'why', 'how', 'when', 'where', 'who', 'which', 'can you', 'could you', 'would you'],
+                responses: [
+                    "That's a great question about {topic}. Let me help you understand that better.",
+                    "Interesting question! Regarding {topic}, there are several things to consider.",
+                    "Good question! For {topic}, I'd say it really depends on the context."
+                ]
+            },
+            help: {
+                keywords: ['help', 'assist', 'support', 'need', 'problem', 'issue', 'trouble'],
+                responses: [
+                    "I'm here to help! Could you tell me more about what you need?",
+                    "Of course! Let me assist you with that. What specifically can I help with?",
+                    "I'd be happy to help! What's the challenge you're facing?"
+                ]
+            },
+            thanks: {
+                keywords: ['thank', 'thanks', 'appreciate', 'grateful', 'awesome'],
+                responses: [
+                    "You're welcome! Anything else I can help you with?",
+                    "Happy to help! Is there anything else you'd like to know?",
+                    "My pleasure! Let me know if you need anything else."
+                ]
+            },
+            goodbye: {
+                keywords: ['bye', 'goodbye', 'see you', 'take care', 'later', 'farewell'],
+                responses: [
+                    "Goodbye! It was great talking with you!",
+                    "Take care! Feel free to come back anytime!",
+                    "See you later! Have a wonderful day!"
+                ]
+            }
+        };
+
+        // DOM Elements
+        const videoElement = document.getElementById('videoElement');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const manualDoneBtn = document.getElementById('manualDoneBtn');
+        const audioCanvas = document.getElementById('audioCanvas');
+        const audioCtx = audioCanvas.getContext('2d');
+        const conversationModeToggle = document.getElementById('conversationMode');
+        const conversationBox = document.getElementById('conversationBox');
+        const messagesContainer = document.getElementById('messages');
+        const avatarStatus = document.getElementById('avatarStatus');
+        const interimTextEl = document.getElementById('interimText');
+        const debugInfo = document.getElementById('debugInfo');
+        const debugText = document.getElementById('debugText');
+
+        // Manual Done Speaking Handler
+        function manualDoneSpeaking() {
+            if (!isDetecting || !conversationMode) {
+                addLog('⚠ System not active', true, 'warning');
+                return;
+            }
+
+            if (avatarIsSpeaking) {
+                addLog('⚠ Avatar is speaking, please wait', true, 'warning');
+                return;
+            }
+
+            const textToProcess = (finalTranscript + ' ' + interimTranscript).trim();
+            
+            if (textToProcess.length === 0) {
+                addLog('⚠ No speech detected yet. Please speak first!', true, 'warning');
+                updateDebug('No speech to process. Speak first, then click the button.');
+                return;
+            }
+
+            if (textToProcess === lastProcessedText) {
+                addLog('⚠ Already processed this text', true, 'warning');
+                return;
+            }
+
+            addLog(`✓ Manual trigger: Processing "${textToProcess}"`);
+            updateDebug('Processing your speech manually...');
+            
+            manualDoneBtn.classList.add('processing');
+            manualDoneBtn.textContent = '⏳ Processing...';
+            
+            lastProcessedText = textToProcess;
+            addMessage(textToProcess, 'user');
+
+            setTimeout(() => {
+                const response = generateIntelligentResponse(textToProcess);
+                speak(response);
+                
+                setTimeout(() => {
+                    manualDoneBtn.classList.remove('processing');
+                    manualDoneBtn.textContent = '👆 I\'m Done Speaking';
+                }, 500);
+                
+                finalTranscript = '';
+                interimTranscript = '';
+                interimTextEl.className = 'interim-text';
+                updateDebug('Response generated! Speak again or click button.');
+            }, 200);
+        }
+
+        manualDoneBtn.addEventListener('click', manualDoneSpeaking);
+
+        // Response generation
+        function generateIntelligentResponse(userText) {
+            if (!userText || userText.trim().length === 0) {
+                return "I didn't quite catch that. Could you repeat?";
+            }
+
+            const lowerText = userText.toLowerCase().trim();
+            let detectedIntent = 'general';
+            let intentScore = 0;
+            
+            for (const [intent, pattern] of Object.entries(intentPatterns)) {
+                const matches = pattern.keywords.filter(kw => lowerText.includes(kw));
+                if (matches.length > intentScore) {
+                    intentScore = matches.length;
+                    detectedIntent = intent;
+                }
+            }
+            
+            if (detectedIntent !== 'general' && intentPatterns[detectedIntent]) {
+                const responses = intentPatterns[detectedIntent].responses;
+                let response = responses[Math.floor(Math.random() * responses.length)];
+                
+                if (response.includes('{topic}')) {
+                    const topic = extractTopic(userText);
+                    response = response.replace('{topic}', topic);
+                }
+                
+                return response;
+            }
+            
+            const topic = extractTopic(userText);
+            const generalResponses = [
+                `Interesting point about ${topic}. Tell me more about that.`,
+                `I hear you talking about ${topic}. What specifically interests you?`,
+                `That's a good observation regarding ${topic}. Could you elaborate?`,
+                `Thanks for sharing about ${topic}. What else would you like to discuss?`
+            ];
+            
+            return generalResponses[Math.floor(Math.random() * generalResponses.length)];
+        }
+        
+        function extractTopic(text) {
+            const words = text.toLowerCase().split(' ');
+            const stopWords = ['the', 'a', 'an', 'is', 'are', 'was', 'were', 'can', 'could', 'would', 'should', 'i', 'you', 'me', 'my', 'your'];
+            const keywords = words.filter(w => !stopWords.includes(w) && w.length > 3);
+            return keywords.slice(0, 2).join(' ') || 'that';
+        }
+
+        // Speech Recognition
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                addLog('❌ Speech recognition not supported in this browser', true, 'error');
+                updateDebug('Speech recognition not supported. Try Chrome or Edge.');
+                return false;
+            }
+
+            try {
+                speechRecognition = new SpeechRecognition();
+                speechRecognition.continuous = true;
+                speechRecognition.interimResults = true;
+                speechRecognition.lang = 'en-US';
+                speechRecognition.maxAlternatives = 1;
+
+                speechRecognition.onstart = () => {
+                    recognitionActive = true;
+                    addLog('✅ Speech recognition ACTIVE and listening!');
+                    updateDebug('🎤 Microphone is listening - speak now!');
+                };
+
+                speechRecognition.onresult = (event) => {
+                    interimTranscript = '';
+                    let hasNewFinal = false;
+                    
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const transcript = event.results[i][0].transcript;
+                        const confidence = event.results[i][0].confidence;
+                        
+                        if (event.results[i].isFinal) {
+                            finalTranscript += transcript + ' ';
+                            hasNewFinal = true;
+                            addLog(`✓ Recognized (${(confidence * 100).toFixed(0)}%): "${transcript}"`);
+                            updateDebug(`Heard: "${transcript}" - waiting ${CONFIG.DONE_THRESHOLD}s...`);
+                        } else {
+                            interimTranscript += transcript;
+                        }
+                    }
+                    
+                    if (interimTranscript) {
+                        interimTextEl.textContent = '🎤 ' + interimTranscript;
+                        interimTextEl.className = 'interim-text active';
+                        updateDebug(`Listening: "${interimTranscript.substring(0, 50)}..."`);
+                    } else if (hasNewFinal) {
+                        interimTextEl.textContent = '✓ ' + finalTranscript.trim();
+                        interimTextEl.className = 'interim-text active';
+                    }
+                };
+
+                speechRecognition.onerror = (event) => {
+                    addLog(`❌ Speech error: ${event.error}`, true, 'error');
+                    
+                    if (event.error === 'no-speech') {
+                        updateDebug('⚠️ No speech detected. Try speaking louder or closer to mic.');
+                        addLog('TIP: Speak clearly and closer to your microphone', false);
+                    } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                        updateDebug('❌ Microphone permission DENIED. Please allow access!');
+                        addLog('❌ Microphone permission denied - check browser settings', true, 'error');
+                        alert('Microphone access was denied. Please allow microphone access in your browser settings and refresh the page.');
+                    } else if (event.error === 'network') {
+                        updateDebug('❌ Network error. Check your internet connection.');
+                        addLog('Network error - speech recognition requires internet', true, 'error');
+                    } else if (event.error === 'aborted') {
+                        addLog('Speech recognition aborted, restarting...', false, 'warning');
+                    } else {
+                        updateDebug(`Error: ${event.error}`);
+                    }
+                };
+
+                speechRecognition.onend = () => {
+                    recognitionActive = false;
+                    addLog('Speech recognition ended');
+                    
+                    if (isDetecting && conversationMode) {
+                        setTimeout(() => {
+                            try {
+                                if (!recognitionActive && speechRecognition) {
+                                    speechRecognition.start();
+                                }
+                            } catch (e) {
+                                addLog(`Restart error: ${e.message}`, true, 'warning');
+                            }
+                        }, 100);
+                    }
+                };
+
+                speechRecognition.start();
+                return true;
+                
+            } catch (error) {
+                addLog(`❌ Failed to initialize speech recognition: ${error.message}`, true, 'error');
+                updateDebug(`Speech recognition error: ${error.message}`);
+                return false;
+            }
+        }
+
+        // Text to Speech
+        function speak(text) {
+            if (!conversationMode) return;
+            
+            if (window.speechSynthesis.speaking) {
+                window.speechSynthesis.cancel();
+            }
+            
+            conversationContext.push({ role: 'assistant', content: text, timestamp: Date.now() });
+            if (conversationContext.length > MAX_CONTEXT) {
+                conversationContext.shift();
+            }
+            
+            avatarIsSpeaking = true;
+            avatarStatus.className = 'avatar-status speaking';
+            avatarStatus.textContent = '🤖 Avatar speaking...';
+            addMessage(text, 'avatar');
+            addLog('🤖 Speaking: ' + text.substring(0, 60) + '...', false, 'avatar');
+            updateDebug('🤖 Avatar is speaking...');
+
+            currentUtterance = new SpeechSynthesisUtterance(text);
+            currentUtterance.rate = 1.1;
+            currentUtterance.pitch = 1.0;
+            currentUtterance.volume = 1.0;
+            currentUtterance.lang = 'en-US';
+
+            const voices = window.speechSynthesis.getVoices();
+            const preferredVoice = voices.find(v => 
+                v.lang.startsWith('en') && 
+                (v.name.includes('Google') || v.name.includes('Microsoft') || v.name.includes('Samantha'))
+            ) || voices.find(v => v.lang.startsWith('en'));
+            
+            if (preferredVoice) {
+                currentUtterance.voice = preferredVoice;
+                addLog(`Using voice: ${preferredVoice.name}`);
+            }
+
+            currentUtterance.onstart = () => {
+                addLog('🔊 Speech started', false, 'avatar');
+            };
+
+            currentUtterance.onend = () => {
+                avatarIsSpeaking = false;
+                avatarStatus.className = 'avatar-status listening';
+                avatarStatus.textContent = '🤖 Avatar listening...';
+                addLog('✓ Speech finished', false, 'avatar');
+                updateDebug('Ready! Speak now...');
+                currentUtterance = null;
+            };
+
+            currentUtterance.onerror = (e) => {
+                avatarIsSpeaking = false;
+                currentUtterance = null;
+                addLog(`❌ Speech error: ${e.error}`, true, 'error');
+                updateDebug(`Speech synthesis error: ${e.error}`);
+                
+                if (e.error === 'interrupted' || e.error === 'cancelled') {
+                    addLog('Retrying speech...', false, 'avatar');
+                    setTimeout(() => speak(text), 100);
+                }
+            };
+
+            setTimeout(() => {
+                try {
+                    window.speechSynthesis.speak(currentUtterance);
+                    addLog('✓ Speech queued successfully', false, 'avatar');
+                } catch (e) {
+                    addLog(`❌ Failed to speak: ${e.message}`, true, 'error');
+                }
+            }, 50);
+        }
+
+        // Add message
+        function addMessage(text, sender) {
+            if (!conversationMode) return;
+
+            const message = document.createElement('div');
+            message.className = `message ${sender}`;
+            
+            const label = document.createElement('div');
+            label.className = 'message-label';
+            label.textContent = sender === 'user' ? 'You' : 'Avatar';
+            
+            const content = document.createElement('div');
+            content.textContent = text;
+            
+            message.appendChild(label);
+            message.appendChild(content);
+            messagesContainer.appendChild(message);
+            
+            conversationBox.scrollTop = conversationBox.scrollHeight;
+        }
+
+        // Mode toggle
+        conversationModeToggle.addEventListener('change', (e) => {
+            conversationMode = e.target.checked;
+            conversationBox.style.display = conversationMode ? 'block' : 'none';
+            addLog(`Mode: ${conversationMode ? 'Full Conversation' : 'Detection Only'}`);
+        });
+
+        // Logging
+        function addLog(message, isWarning = false, type = 'normal') {
+            const logContainer = document.getElementById('logContainer');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            const timestamp = new Date().toLocaleTimeString();
+            entry.textContent = `[${timestamp}] ${message}`;
+            logContainer.insertBefore(entry, logContainer.firstChild);
+            if (logContainer.children.length > 30) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+
+        // Update debug info display
+        function updateDebug(message) {
+            debugInfo.style.display = 'block';
+            debugText.textContent = message;
+        }
+
+        // Audio analysis
+        function analyzeAudio() {
+            if (!isDetecting) return;
+            
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            analyser.getByteFrequencyData(dataArray);
+            
+            const average = dataArray.reduce((a, b) => a + b) / bufferLength;
+            const dB = average > 0 ? 20 * Math.log10(average / 255) : -100;
+            
+            visualizeAudio(dataArray);
+            
+            document.getElementById('audioLevel').textContent = dB.toFixed(1) + ' dB';
+            
+            if (dB > CONFIG.AUDIO_THRESHOLD) {
+                document.getElementById('audioLevel').parentElement.style.background = '#10b981';
+                document.getElementById('audioLevel').parentElement.style.color = 'white';
+            } else {
+                document.getElementById('audioLevel').parentElement.style.background = 'white';
+                document.getElementById('audioLevel').parentElement.style.color = 'inherit';
+            }
+            
+            const currentTime = Date.now() / 1000;
+            const wasSpeaking = isSpeaking;
+            isSpeaking = dB > CONFIG.AUDIO_THRESHOLD;
+            
+            document.getElementById('isSpeaking').textContent = isSpeaking ? 'YES ✓' : 'No';
+            document.getElementById('isSpeaking').style.color = isSpeaking ? '#10b981' : '#666';
+            
+            if (isSpeaking) {
+                lastSpeechTime = currentTime;
+                silenceStartTime = 0;
+                
+                if (!wasSpeaking) {
+                    addLog(`🎤 Speech detected! Level: ${dB.toFixed(1)} dB`);
+                    updateDebug(`Speaking detected (${dB.toFixed(1)} dB)...`);
+                }
+                
+                if (avatarIsSpeaking && conversationMode) {
+                    window.speechSynthesis.cancel();
+                    avatarIsSpeaking = false;
+                    avatarStatus.className = 'avatar-status listening';
+                    avatarStatus.textContent = '🤖 Avatar listening...';
+                    addLog('⚠ User interrupted', true, 'warning');
+                    finalTranscript = '';
+                    lastProcessedText = '';
+                }
+            } else if (wasSpeaking && !isSpeaking) {
+                silenceStartTime = currentTime;
+                addLog(`🔇 Speech ended, silence started`);
+            }
+            
+            updateIntentDetection(currentTime);
+            
+            requestAnimationFrame(analyzeAudio);
+        }
+
+        // Visualize audio
+        function visualizeAudio(dataArray) {
+            const width = audioCanvas.width = audioCanvas.offsetWidth;
+            const height = audioCanvas.height = audioCanvas.offsetHeight;
+            
+            audioCtx.fillStyle = 'white';
+            audioCtx.fillRect(0, 0, width, height);
+            
+            const barWidth = (width / dataArray.length) * 2.5;
+            let x = 0;
+            
+            for (let i = 0; i < dataArray.length; i++) {
+                const barHeight = (dataArray[i] / 255) * height;
+                
+                const gradient = audioCtx.createLinearGradient(0, height - barHeight, 0, height);
+                gradient.addColorStop(0, '#667eea');
+                gradient.addColorStop(1, '#764ba2');
+                
+                audioCtx.fillStyle = gradient;
+                audioCtx.fillRect(x, height - barHeight, barWidth, barHeight);
+                
+                x += barWidth + 1;
+            }
+        }
+
+        // Intent detection
+        function updateIntentDetection(currentTime) {
+            let userDone = false;
+            let userAboutToSpeak = false;
+            let doneReason = '';
+            let speakReason = '';
+            
+            let pauseDuration = 0;
+            if (silenceStartTime > 0) {
+                pauseDuration = currentTime - silenceStartTime;
+            }
+            
+            document.getElementById('pauseDuration').textContent = pauseDuration.toFixed(1) + 's';
+            
+            const currentTranscript = (finalTranscript + ' ' + interimTranscript).trim();
+            
+            if (!isSpeaking && pauseDuration >= CONFIG.DONE_THRESHOLD && finalTranscript.trim().length > 0) {
+                userDone = true;
+                doneReason = `Silence > ${CONFIG.DONE_THRESHOLD}s with speech detected`;
+                
+                const textToProcess = finalTranscript.trim();
+                const shouldRespond = conversationMode && 
+                                     !avatarIsSpeaking && 
+                                     textToProcess.length > 0 && 
+                                     textToProcess !== lastProcessedText;
+                
+                if (shouldRespond) {
+                    lastProcessedText = textToProcess;
+                    
+                    addMessage(textToProcess, 'user');
+                    addLog(`✓ User said: "${textToProcess}"`);
+                    updateDebug(`Processing: "${textToProcess.substring(0, 30)}..."`);
+                    
+                    const response = generateIntelligentResponse(textToProcess);
+                    addLog(`🤖 Generating response...`, false, 'avatar');
+                    
+                    setTimeout(() => {
+                        speak(response);
+                        updateDebug('Avatar responding...');
+                    }, 200);
+                    
+                    finalTranscript = '';
+                    interimTranscript = '';
+                    interimTextEl.className = 'interim-text';
+                }
+            } else if (isSpeaking) {
+                doneReason = 'Currently speaking';
+            } else if (pauseDuration < CONFIG.DONE_THRESHOLD && pauseDuration > 0) {
+                doneReason = `Pause: ${pauseDuration.toFixed(1)}s (waiting for ${CONFIG.DONE_THRESHOLD}s)`;
+            } else if (finalTranscript.trim().length === 0) {
+                doneReason = 'No speech detected yet';
+            } else {
+                doneReason = 'Waiting...';
+            }
+            
+            if (!isSpeaking && pauseDuration > 0 && pauseDuration < CONFIG.ABOUT_TO_SPEAK_THRESHOLD) {
+                userAboutToSpeak = true;
+                speakReason = 'Very short pause - likely continuing';
+            } else if (isSpeaking) {
+                userAboutToSpeak = true;
+                speakReason = 'Currently speaking';
+            } else {
+                speakReason = 'Waiting for speech';
+            }
+            
+            updateStatus('userDone', 'doneIndicator', userDone, doneReason);
+            updateStatus('aboutToSpeak', 'speakIndicator', userAboutToSpeak, speakReason);
+        }
+
+        // Update status
+        function updateStatus(valueId, indicatorId, value, reason) {
+            const valueEl = document.getElementById(valueId);
+            const indicatorEl = document.getElementById(indicatorId);
+            const reasonEl = document.getElementById(valueId === 'userDone' ? 'doneReason' : 'speakReason');
+            
+            valueEl.textContent = value ? 'TRUE' : 'FALSE';
+            valueEl.className = `status-value ${value ? 'true' : 'false'}`;
+            indicatorEl.className = `indicator ${value ? 'active' : 'inactive'}`;
+            reasonEl.textContent = reason;
+        }
+
+        // Start detection
+        async function startDetection() {
+            try {
+                addLog('🚀 Requesting camera and microphone access...');
+                updateDebug('Requesting permissions...');
+                
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: { 
+                        width: { ideal: 1280 }, 
+                        height: { ideal: 720 },
+                        facingMode: 'user'
+                    },
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                        sampleRate: 44100
+                    }
+                });
+                
+                addLog('✓ Media access granted');
+                updateDebug('Setting up audio analysis...');
+                
+                videoElement.srcObject = mediaStream;
+                
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 2048;
+                analyser.smoothingTimeConstant = 0.8;
+                
+                const source = audioContext.createMediaStreamSource(mediaStream);
+                source.connect(analyser);
+                
+                addLog('✓ Audio analyzer ready');
+                addLog(`🎯 Audio threshold set to: ${CONFIG.AUDIO_THRESHOLD} dB`);
+                addLog(`💡 TIP: Speak and watch the audio level - it should go above ${CONFIG.AUDIO_THRESHOLD} dB`);
+                updateDebug('Audio level: monitoring...');
+                
+                const voices = window.speechSynthesis.getVoices();
+                addLog(`✓ Found ${voices.length} voices`);
+                
+                if (conversationMode) {
+                    updateDebug('Initializing speech recognition...');
+                    const speechOk = initSpeechRecognition();
+                    
+                    if (!speechOk) {
+                        addLog('⚠ Continuing without speech recognition', true, 'warning');
+                    } else {
+                        addLog('✓ Speech recognition active');
+                    }
+                    
+                    conversationBox.style.display = 'block';
+                    avatarStatus.className = 'avatar-status listening';
+                    addLog('🤖 Conversation mode active', false, 'avatar');
+                    
+                    setTimeout(() => {
+                        updateDebug('Testing speech synthesis...');
+                        addLog('🎤 READY! Say "Hello" or ask me anything!');
+                        addLog('📊 Watch the Audio Level - it should change when you speak');
+                        speak("Hello! I'm ready and listening. Try saying hello or asking me a question. I can hear you now!");
+                    }, 1000);
+                }
+                
+                isDetecting = true;
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                manualDoneBtn.disabled = false;
+                
+                addLog('✅ System fully operational!');
+                addLog('💡 TIP: Speak and then either wait 1.2s or click "I\'m Done Speaking"');
+                analyzeAudio();
+                
+            } catch (error) {
+                addLog(`❌ Error: ${error.message}`, true, 'error');
+                updateDebug(`Error: ${error.message}`);
+                console.error('Startup error:', error);
+                
+                if (error.name === 'NotAllowedError') {
+                    alert('Please allow camera and microphone access to use this application.');
+                } else if (error.name === 'NotFoundError') {
+                    alert('No camera or microphone found. Please connect one and try again.');
+                }
+            }
+        }
+
+        // Stop detection
+        function stopDetection() {
+            isDetecting = false;
+            recognitionActive = false;
+            
+            if (speechRecognition) {
+                try {
+                    speechRecognition.stop();
+                } catch (e) {}
+            }
+            
+            if (window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+            }
+            
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => {
+                    track.stop();
+                    addLog(`Stopped: ${track.kind} track`);
+                });
+            }
+            
+            if (audioContext) {
+                audioContext.close();
+            }
+            
+            videoElement.srcObject = null;
+            avatarIsSpeaking = false;
+            avatarStatus.className = 'avatar-status';
+            avatarStatus.style.display = 'none';
+            interimTextEl.className = 'interim-text';
+            
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            manualDoneBtn.disabled = true;
+            manualDoneBtn.classList.remove('processing');
+            manualDoneBtn.textContent = '👆 I\'m Done Speaking';
+            
+            finalTranscript = '';
+            interimTranscript = '';
+            lastProcessedText = '';
+            
+            addLog('🛑 System stopped');
+            updateDebug('System stopped. Click Start to begin again.');
+        }
+
+        // Event listeners
+        startBtn.addEventListener('click', startDetection);
+        stopBtn.addEventListener('click', stopDetection);
+
+        // Load voices when available
+        if (window.speechSynthesis) {
+            if (window.speechSynthesis.onvoiceschanged !== undefined) {
+                window.speechSynthesis.onvoiceschanged = () => {
+                    const voices = window.speechSynthesis.getVoices();
+                    addLog(`Loaded ${voices.length} TTS voices`);
+                };
+            }
+        }
+
+        // Initial log
+        addLog('System ready. Click "Start Conversation" to begin.');
+        addLog(`Browser: ${navigator.userAgent.includes('Chrome') ? 'Chrome ✓' : navigator.userAgent.includes('Edge') ? 'Edge ✓' : 'Other'}`);
+        
+        // Check browser compatibility
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            addLog('❌ getUserMedia not supported', true, 'error');
+            updateDebug('Your browser does not support required features. Please use Chrome or Edge.');
+        } else {
+            addLog('✓ Browser supports all required features');
+        }
+    </script>
+</body>
+</html>
